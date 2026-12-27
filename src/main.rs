@@ -1,3 +1,8 @@
+mod diagnostic;
+mod source;
+use diagnostic::Diagnostic;
+use source::SourceMap;
+use token::Span;
 mod authority;
 mod attestation_anchor;
 mod control_evidence;
@@ -238,6 +243,23 @@ fn main()->ExitCode {
     if args.len()!=1 {print_usage();return ExitCode::from(2);}
     let path=&args[0];
     let source=match fs::read_to_string(path){Ok(s)=>s,Err(e)=>{eprintln!("Could not read {path}: {e}");return ExitCode::FAILURE;}};
-    let mut lexer=Lexer::new(&source);
-    match lexer.tokenize(){Ok(tokens)=>{println!("AL Compiler 0.1.0 — lexical analysis");for token in tokens{println!("{:>5}..{:<5} {}",token.span.start,token.span.end,token.kind);}ExitCode::SUCCESS},Err(e)=>{eprintln!("{e}");ExitCode::FAILURE}}
+    let source_map = SourceMap::new(&source);
+    match Lexer::new(&source).tokenize() {
+        Ok(tokens) => {
+            println!("AL Compiler 0.1.0 — lexical analysis");
+            for token in tokens {
+                println!("{:>5}..{:<5} {}", token.span.start, token.span.end, token.kind);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            let diagnostic = Diagnostic::error(
+                "AL1001",
+                error.message,
+                Some(Span::new(error.position, error.position)),
+            );
+            eprintln!("{}", diagnostic.render(&source_map));
+            ExitCode::FAILURE
+        }
+    }
 }
