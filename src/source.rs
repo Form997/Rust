@@ -70,7 +70,7 @@ impl<'a> SourceMap<'a> {
         let start = self.line_starts[one_based_line - 1];
         let end = self.line_starts.get(one_based_line).copied().unwrap_or(self.source.len());
         let text = &self.source[start..end];
-        Some(text.trim_end_matches(|ch| ch == '\\r' || ch == '\\n'))
+        Some(text.trim_end_matches(['\r', '\n']))
     }
 
     pub fn slice(&self, span: Span) -> Option<&'a str> {
@@ -108,7 +108,10 @@ mod tests {
 
         assert_eq!(map.location(5).unwrap().line, 2);
         assert_eq!(map.location(9).unwrap().line, 3);
+        assert_eq!(map.line_text(1), Some("one"));
         assert_eq!(map.line_text(2), Some("two"));
+        assert_eq!(map.line_text(3), Some("three"));
+        assert_eq!(SourceMap::new("rain\n").line_text(1), Some("rain"));
     }
 
     #[test]
@@ -117,7 +120,9 @@ mod tests {
         let map = SourceMap::new(source);
 
         assert!(map.location(1).is_none());
-        assert!(map.location(3).is_none());
+        assert!(map.location(2).is_none());
+        assert_eq!(map.location(source.len()).unwrap().column, 2);
+        assert!(map.location(source.len() + 1).is_none());
     }
 
     #[test]
