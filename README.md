@@ -8,7 +8,7 @@ This repository contains the Rust implementation of the AL toolchain. Rust is th
 
 ## Current status
 
-**Version:** 0.1.0 — lexer bootstrap
+**Version:** 0.1.0 — core syntax preview
 
 Implemented:
 - Rust Cargo project structure.
@@ -16,16 +16,15 @@ Implemented:
 - Lexer for the AL 0.1 keyword set, identifiers, strings, numbers, punctuation, newlines, and line comments.
 - Lexical errors for unsupported characters, malformed escapes, and unterminated strings.
 - Command-line entry point that reads an `.al` file and prints tokens.
-- Unit tests for core lexer behavior.
+- Optional syntax checker, source-spanned AST and conformance tests for the H1.2 core.
 
 Not implemented yet:
-- Parser and AST.
 - Semantic analysis and type checking.
 - AL intermediate representation (AL-IR).
 - Runtime and execution engine.
 - AI intent/interface layer.
 
-No program is executed by this version. The current CLI performs lexical analysis only.
+No program is executed by this version. The default source command prints tokens. Use `al check` for syntax diagnostics.
 
 ## Requirements
 
@@ -37,6 +36,7 @@ No program is executed by this version. The current CLI performs lexical analysi
 ```bash
 cargo test
 cargo run -- examples/hello.al
+cargo run -- check examples/hello.al
 ```
 
 ## Initial AL example
@@ -52,7 +52,28 @@ END
 OUTPUT message
 ```
 
-The example is currently a source-language design sample. Version 0.1.0 tokenizes it; it does not yet parse or execute it.
+The checker builds a syntax tree and reports the program name, declared version, declaration count and output identifier. A successful parse leaves type validation, name resolution and execution for later stages.
+
+### Lab · Distinguish tokens from syntax
+
+1. Run `cargo run -- tests/fixtures/missing-colon.al`. The lexer accepts the two identifiers on line 4.
+2. Run `cargo run -- check tests/fixtures/missing-colon.al`. Expect exit 1 and AL2004 on TEXT at line 4, column 13.
+3. Copy the fixture to a working file, insert a colon between the identifiers and run the checker again. Expect exit 0 and one declaration.
+4. Change the output name to an undeclared identifier. The syntax still passes. Name resolution belongs to semantic analysis.
+
+Exit 2 signals incorrect CLI arguments. A source read, lexer or syntax failure returns exit 1. Source spans are half-open UTF-8 byte ranges. The diagnostic display maps them to one-based line and character positions.
+
+| Code | Input to inspect |
+| --- | --- |
+| AL1001 | Unsupported character, escape or unfinished literal |
+| AL2000 | Internal token stream missing its end marker |
+| AL2001, AL2002 | PROGRAM and VERSION headers |
+| AL2003 | Required line ending |
+| AL2004, AL2005 | Declaration or DATA header, then closing END |
+| AL2006 | Missing OUTPUT or invalid output identifier |
+| AL2007 | Reserved construct outside the core grammar |
+| AL2008 | Extra input following the output identifier |
+
 
 ## Design principles
 
@@ -67,6 +88,7 @@ The example is currently a source-language design sample. Version 0.1.0 tokenize
 - `specification/` — language specification.
 - `src/token.rs` — token and source-span model.
 - `src/lexer.rs` — lexical analyzer.
+- `src/parser.rs` — iterative syntax checker and AST borrowing lexer text.
 - `src/main.rs` — command-line entry point.
 - `examples/` — AL source examples.
 - `tests/` — integration tests.
@@ -113,6 +135,11 @@ The H0.2 branch establishes the proposed governance layer before further compile
 
 These are proposed governance artifacts on the H0.2 branch. They are not yet approved as binding project policy, externally certified, or automatically enforced. No standard is claimed as adopted by Vietnam or accepted worldwide without official evidence.
 
+## H1 implementation
+
+- [H1.1 — SourceMap, UTF-8 spans and diagnostics](docs/H1.1-SOURCEMAP-DIAGNOSTICS.md) — canonical byte offsets, source locations, structured diagnostics and Unicode/line-ending tests. This slice is on the H1 feature branch pending validation and review.
+- [H1.2 — AL 0.1 grammar lock](specification/AL-0.1-GRAMMAR.md) — conservative EBNF parser contract, reserved-but-undefined constructs, scope limits and required conformance cases. This is a proposed grammar baseline; unresolved design choices are listed explicitly.
+
 ## H0.1 technical completion pack
 
 - docs/H0.1-COMPLETION-REPORT.md — completion report, inspected source boundary and deferred work.
@@ -120,7 +147,7 @@ These are proposed governance artifacts on the H0.2 branch. They are not yet app
 - docs/H0.1-ARCHITECTURE-DECISIONS.md — architecture decision records and evidence references.
 - schemas/h0-1-data-contracts.schema.json — versioned interchange data contracts.
 
-H0.1 design/review is complete. This does not mean parser, runtime, scientific solvers, local models or RAG have been implemented.
+H0.1 design/review is complete. The core parser preview is independent of runtime, scientific solvers, local models and RAG.
 
 
 ## H0.2.2 — Governance record contracts (draft)
