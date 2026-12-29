@@ -148,7 +148,7 @@ END
 OUTPUT message
 ```
 
-This example is a grammar fixture, not proof that AL currently parses or executes it. The current implementation boundary remains lexical analysis until the parser and later stages are implemented and tested.
+The H1.3 checker tests this fixture in `src/parser.rs`. Run `cargo run -- check examples/hello.al` to build the syntax tree. The preview follows the statement-per-line interpretation and requires a newline between END and OUTPUT. It does not execute the program.
 
 ## 7. Required conformance cases for H1.2/H1.3
 
